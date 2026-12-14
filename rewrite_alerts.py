@@ -7,14 +7,27 @@ MODEL=os.environ.get("GEMINI_MODEL","gemini-2.5-flash")
 MAX=int(os.environ.get("MAX_ITEMS","8"))
 if not KEY: raise SystemExit("No GEMINI_API_KEY set; skipping rewrite.")
 
+import urllib.error
+MODELS=[MODEL]+[m for m in ("gemini-2.5-flash","gemini-flash-latest","gemini-2.0-flash") if m!=MODEL]
+
 def ask(prompt):
+    global MODELS
     body=json.dumps({"contents":[{"parts":[{"text":prompt}]}],
       "generationConfig":{"temperature":0.2,"responseMimeType":"application/json"}}).encode()
-    req=urllib.request.Request(
-      f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
-      body,{"Content-Type":"application/json","x-goog-api-key":KEY})
-    r=json.load(urllib.request.urlopen(req,timeout=90))
-    return json.loads(r["candidates"][0]["content"]["parts"][0]["text"])
+    last=None
+    for m in list(MODELS):
+        req=urllib.request.Request(
+          f"https://generativelanguage.googleapis.com/v1beta/models/{m}:generateContent",
+          body,{"Content-Type":"application/json","x-goog-api-key":KEY})
+        try:
+            r=json.load(urllib.request.urlopen(req,timeout=90))
+            MODELS=[m]  # remember the model that works
+            return json.loads(r["candidates"][0]["content"]["parts"][0]["text"])
+        except urllib.error.HTTPError as e:
+            last=f"model {m}: HTTP {e.code} {e.read().decode()[:300]}"
+            print("API ERROR:",last)
+            if e.code not in (400,404): break   # quota/auth: other models won't help
+    raise RuntimeError(last)
 
 RULES="""You write for people with no technical background (reading level: age 14).
 Use ONLY the facts in SOURCE. Never add facts, version numbers, or guesses.
@@ -50,5 +63,5 @@ for a in todo:
         else: print("rejected",a["id"],v.get("reason"))
     except Exception as e: print("error",a["id"],e)
     time.sleep(5)  # stay under free-tier rate limits
-json.dump(plain,open("plain.json","w"),indent=1)
-print("plain summaries:",len(plain))
+json.dump(plain,open("plain.json","w"),indent=1); open("plain.json","a").write("\n")
+print("tried:",len(todo),"| plain summaries saved:",len(plain))
