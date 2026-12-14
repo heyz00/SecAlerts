@@ -1,0 +1,4 @@
+{"updated":"SAMPLE DATA","source":"sample","alerts":[
+{"id":"SAMPLE-1","vendor":"ExampleCorp","product":"HomeRouter 5000","name":"Remote takeover flaw (sample entry)","added":"2026-12-10","desc":"Sample text: a mistake in how the router checks logins lets someone on the internet act as the owner.","action":"Sample text: install the latest firmware from the maker's website.","due":"2026-12-31","ransomware":false},
+{"id":"SAMPLE-2","vendor":"DemoSoft","product":"OfficeShare Server","name":"File-sharing flaw used by criminals (sample entry)","added":"2026-12-12","desc":"Sample text: attackers can reach private files without a password.","action":"Sample text: apply the vendor patch, or turn off internet access to the server.","due":"2026-12-28","ransomware":true}
+]}

@@ -1,0 +1,54 @@
+"""Rewrites the newest alerts in plain English with a free Gemini key, then
+double-checks each rewrite against the CISA source. Writes plain.json.
+Needs env GEMINI_API_KEY. Optional: GEMINI_MODEL, MAX_ITEMS."""
+import json, os, re, time, urllib.request
+KEY=os.environ.get("GEMINI_API_KEY")
+MODEL=os.environ.get("GEMINI_MODEL","gemini-2.5-flash")
+MAX=int(os.environ.get("MAX_ITEMS","8"))
+if not KEY: raise SystemExit("No GEMINI_API_KEY set; skipping rewrite.")
+
+def ask(prompt):
+    body=json.dumps({"contents":[{"parts":[{"text":prompt}]}],
+      "generationConfig":{"temperature":0.2,"responseMimeType":"application/json"}}).encode()
+    req=urllib.request.Request(
+      f"https://generativelanguage.googleapis.com/v1beta/models/{MODEL}:generateContent",
+      body,{"Content-Type":"application/json","x-goog-api-key":KEY})
+    r=json.load(urllib.request.urlopen(req,timeout=90))
+    return json.loads(r["candidates"][0]["content"]["parts"][0]["text"])
+
+RULES="""You write for people with no technical background (reading level: age 14).
+Use ONLY the facts in SOURCE. Never add facts, version numbers, or guesses.
+Never describe how to carry out the attack. No code, commands, or URLs.
+Use one everyday analogy at most. Keep each field under 45 words.
+Return JSON: {"headline":"...","what_it_means":"...","what_to_do":"..."}"""
+
+def ok_shape(p,a):
+    t=" ".join(str(p.get(k,"")) for k in ("headline","what_it_means","what_to_do"))
+    if not all(p.get(k) for k in ("headline","what_it_means","what_to_do")): return False
+    if re.search(r"https?://|`|\$ |sudo |curl ",t): return False
+    return a["product"].lower() in t.lower() or a["vendor"].lower() in t.lower()
+
+alerts=json.load(open("alerts.json"))["alerts"]
+try: plain=json.load(open("plain.json"))
+except Exception: plain={}
+todo=[a for a in alerts if a["id"] not in plain]
+todo.sort(key=lambda a:(not a["ransomware"],a["added"]),reverse=False)
+todo=sorted(todo,key=lambda a:a["added"],reverse=True)
+todo=sorted(todo,key=lambda a:not a["ransomware"])[:MAX]
+
+for a in todo:
+    src=json.dumps({k:a[k] for k in ("vendor","product","name","desc","action")})
+    try:
+        p=ask(f"{RULES}\nSOURCE: {src}")
+        if not ok_shape(p,a): print("shape fail",a["id"]); continue
+        # Observe step: independent check against the source
+        v=ask('You are a strict fact-checker. Compare REWRITE to SOURCE. Flag any claim not supported '
+              'by SOURCE, any attack instructions, or any wrong advice. Return JSON {"ok":true|false,"reason":"..."}.\n'
+              f"SOURCE: {src}\nREWRITE: {json.dumps(p)}")
+        if v.get("ok") is True:
+            plain[a["id"]]={k:p[k] for k in ("headline","what_it_means","what_to_do")}
+        else: print("rejected",a["id"],v.get("reason"))
+    except Exception as e: print("error",a["id"],e)
+    time.sleep(5)  # stay under free-tier rate limits
+json.dump(plain,open("plain.json","w"),indent=1)
+print("plain summaries:",len(plain))
