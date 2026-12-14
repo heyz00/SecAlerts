@@ -1,1 +1,7 @@
-{}
+{
+ "CVE-2024-10441": {
+  "headline": "Remote Attackers Could Run Unauthorized Code on Synology Devices",
+  "what_it_means": "A flaw in Synology DiskStation Manager and BeeStation OS allows someone far away to run unauthorized code on the system. This means an outside attacker could make the device run their own software without being physically there.",
+  "what_to_do": "If you or your company use this product, apply the maker's fixes or workarounds following Synology's instructions. If no fixes are available, stop using the product completely."
+ }
+}
