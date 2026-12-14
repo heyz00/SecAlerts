@@ -1,1 +1,12 @@
-{}
+{
+ "CVE-2026-142748": {
+  "headline": "Security Flaw Found in Microsoft .NET Framework",
+  "what_it_means": "A flaw in Microsoft .NET Framework allows an attacker without a login to run unauthorized code. This can happen when an affected application processes a specially crafted web request path through its ASP.NET dynamic compilation pipeline.",
+  "what_to_do": "Apply mitigations using vendor instructions while following CISA's BOD 26-04 and forensics requirements. Evaluate each asset's internet exposure. Follow cloud guidance, or stop using the product if mitigations are unavailable."
+ },
+ "CVE-2026-0342": {
+  "headline": "Security Flaw Found in Palo Alto Networks PAN-OS",
+  "what_it_means": "Palo Alto Networks PAN-OS fails to properly verify cryptographic signatures during authentication. This allows an unauthenticated attacker to cause a denial of service or force the affected firewall to send unauthorized requests to internal services.",
+  "what_to_do": "Apply vendor mitigations following CISA's BOD 26-04 guidance and Forensics Triage Requirements. Stakeholders must evaluate internet exposure, follow cloud guidance, or stop using the product if mitigations are unavailable."
+ }
+}
