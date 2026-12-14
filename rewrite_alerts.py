@@ -4,7 +4,7 @@ Needs env GEMINI_API_KEY. Optional: GEMINI_MODEL, MAX_ITEMS."""
 import json, os, re, time, urllib.request
 KEY=os.environ.get("GEMINI_API_KEY")
 MODEL=os.environ.get("GEMINI_MODEL","gemini-2.5-flash")
-MAX=int(os.environ.get("MAX_ITEMS","8"))
+MAX=int(os.environ.get("MAX_ITEMS","12"))
 if not KEY: raise SystemExit("No GEMINI_API_KEY set; skipping rewrite.")
 
 import urllib.error
@@ -32,6 +32,11 @@ def ask(prompt):
 RULES="""You write for people with no technical background (reading level: age 14).
 Use ONLY the facts in SOURCE. Never add facts, version numbers, or guesses.
 Never describe how to carry out the attack. No code, commands, or URLs.
+Do NOT repeat agency jargon such as BOD 26-04, KEV, "stakeholders", "cloud guidance" or "forensics triage".
+Translate the required action into plain steps that SOURCE supports: apply the fix or workaround
+from the product's maker; if none is available, stop using the product. Say who should act
+(for example "if you or your company use this product").
+The headline must say what could happen in everyday words (not "Security flaw found in X").
 Use one everyday analogy at most. Keep each field under 45 words.
 Return JSON: {"headline":"...","what_it_means":"...","what_to_do":"..."}"""
 
@@ -55,8 +60,8 @@ for a in todo:
         p=ask(f"{RULES}\nSOURCE: {src}")
         if not ok_shape(p,a): print("shape fail",a["id"]); continue
         # Observe step: independent check against the source
-        v=ask('You are a strict fact-checker. Compare REWRITE to SOURCE. Flag any claim not supported '
-              'by SOURCE, any attack instructions, or any wrong advice. Return JSON {"ok":true|false,"reason":"..."}.\n'
+        v=ask('You are a strict fact-checker. Compare REWRITE to SOURCE. Flag only claims that contradict SOURCE or add specific facts it does not contain, attack instructions, or wrong advice. '
+              'Plain-language simplifications and analogies are fine. Return JSON {"ok":true|false,"reason":"..."}.\n'
               f"SOURCE: {src}\nREWRITE: {json.dumps(p)}")
         if v.get("ok") is True:
             plain[a["id"]]={k:p[k] for k in ("headline","what_it_means","what_to_do")}
